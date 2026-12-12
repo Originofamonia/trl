@@ -15,56 +15,47 @@
 # /// script
 # dependencies = [
 #     "trl",
-#     "Pillow",
-#     "trackio",
-#     "kernels",
 # ]
 # ///
 
 """
-Train Gemma-3 on the Codeforces COTS dataset.
+Run a single-GPU training smoke test with Gemma 3 1B on the Codeforces COTS dataset.
 
-torchrun --nproc_per_node 8 examples/sft_gemma3/sft_gemma3.py
+python examples/sft_gemma3/sft_gemma3.py
 """
 
 from datasets import load_dataset
-from transformers import AutoModelForImageTextToText
+from transformers import AutoModelForCausalLM, AutoTokenizer
 
 from trl import SFTConfig, SFTTrainer
 
 
 def main():
     # Load dataset
-    train_dataset = load_dataset("open-r1/codeforces-cots", split="train")
+    train_dataset = load_dataset("open-r1/codeforces-cots", split="train[:32]")
     train_dataset = train_dataset.remove_columns("prompt")
 
-    # Created before the model, so that DeepSpeed ZeRO-3 partitions the weights while they load
-    model_id = "google/gemma-3-12b-it"
+    model_id = "google/gemma-3-1b-it"
     training_args = SFTConfig(
         output_dir=f"{model_id}-codeforces-SFT",
-        bf16=True,
-        max_length=8192,
+        bf16=False,
+        max_length=512,
         per_device_train_batch_size=1,
-        gradient_accumulation_steps=8,
-        dataset_num_proc=32,
-        num_train_epochs=1,
-        deepspeed="examples/deepspeed_configs/zero3.json",
+        max_steps=1,
     )
 
-    # Load model
-    model = AutoModelForImageTextToText.from_pretrained(model_id, attn_implementation="eager", use_kernels=True)
+    # Load model and tokenizer
+    model = AutoModelForCausalLM.from_pretrained(model_id, attn_implementation="eager")
+    tokenizer = AutoTokenizer.from_pretrained(model_id)
 
     # Train model
     trainer = SFTTrainer(
         args=training_args,
         model=model,
         train_dataset=train_dataset,
+        processing_class=tokenizer,
     )
     trainer.train()
-
-    # Push to hub
-    trainer.push_to_hub(dataset_name="open-r1/codeforces-cots")
-
     trainer.end()
 
 

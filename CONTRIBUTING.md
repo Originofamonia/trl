@@ -37,6 +37,32 @@ Before you start contributing make sure you have installed all the dev tools:
 pip install -e .[dev]
 ```
 
+### Local GPU environments with uv
+
+Run the commands from the repository root. Create `.venv` with `uv venv --python 3.12` if you don't already have one. Use a fresh environment when switching backends.
+
+For AMD WSL2 with ROCm 10.1 and a GPU reported as `gfx1101` by `rocminfo`:
+
+```bash
+uv pip install -r requirements/torch-amd-wsl-gfx1101.txt &&
+uv pip install -e .
+```
+
+For NVIDIA with the GPU visible to the shell:
+
+```bash
+uv pip install --torch-backend=auto -r requirements/torch-nvidia.txt &&
+uv pip install -e .
+```
+
+Use `uv pip install -e '.[dev]'` in place of the editable install if you need the development dependencies. For CI, you can replace `auto` with a specific CUDA backend supported by your runner. For other AMD GPUs, select wheels for the ROCm version and GPU target on that machine. [uv PyTorch guide](https://docs.astral.sh/uv/guides/integration/pytorch/) · [AMD PyTorch wheel selector](https://rocm.docs.amd.com/projects/ai-ecosystem/en/latest/frameworks/pytorch/install.html)
+
+Verify that PyTorch can run a tensor operation on the GPU:
+
+```bash
+.venv/bin/python -c 'import torch; print("HIP:", torch.version.hip, "CUDA:", torch.version.cuda); print(torch.cuda.get_device_name(0), torch.ones(4, device="cuda").sum().item())'
+```
+
 ## Fixing outstanding issues
 
 If you notice an issue with the existing code and have a fix in mind, feel free to [start contributing](#submitting-a-pull-request-pr) and open a Pull Request!
